@@ -33,7 +33,7 @@ import {
 } from './entries'
 import { createPreviewMiddleware } from './dev/preview'
 import { createComposerMiddleware } from './dev/composer'
-import { pageUrlOf } from '../server/pages-store'
+import { pagePathConflictMessage, pagePathConflicts, pageUrlOf } from '../server/pages-store'
 import { buildPageState, buildGeneratedState, fillStateImages } from '../server/page-state'
 import { fsAssetStore, withRemoteAssets, type AssetStore } from '../server/assets-store'
 import { remoteAssetsFor, uploadsIgnored } from '../cli/platform/assets'
@@ -679,6 +679,21 @@ export function mechanica(options: MechanicaPluginOptions = {}): Plugin {
       // file edits) are pushed to open editors so they refresh live. Our own
       // writes are registered in fs-utils and skipped — otherwise every save
       // would echo back as an "external" change.
+      // Two files claiming one URL (`foo.page.md` and `foo/index.page.md`):
+      // say which one is ignored, once per pair, at startup and when it appears.
+      const warnedConflicts = new Set<string>()
+      const warnPageConflicts = (): void => {
+        for (const conflict of pagePathConflicts(mechDir)) {
+          if (warnedConflicts.has(conflict.shadowed)) continue
+          warnedConflicts.add(conflict.shadowed)
+          server.config.logger.warn(pagePathConflictMessage(conflict))
+        }
+      }
+      warnPageConflicts()
+      server.watcher.on('add', (file) => {
+        if (pageUrlOf(mechDir, file)) warnPageConflicts()
+      })
+
       const onMechFile = (file: string): void => {
         if (wasRecentlyMutated(file)) return
         const f = slash(file)

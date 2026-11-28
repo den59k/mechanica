@@ -848,6 +848,30 @@ describe('mechanica export (i18n)', () => {
     expect(sitemap).toContain('<xhtml:link rel="alternate" hreflang="ru" href="https://x.com/ru/about/"/>')
   })
 
+  it('exports the translation of a <name>.page.md that sits next to a <name>/ folder', async () => {
+    const hero = (title: string) => serializePage({ content: [{ id: 'a', blockId: 'hero', data: { title } }], data: {} })
+    await mkdir(join(dir, '.mech/pages/foo'), { recursive: true })
+    await writeFile(join(dir, '.mech/pages/foo.page.md'), hero('Foo EN'))
+    await writeFile(join(dir, '.mech/pages/foo@ru.page.md'), hero('Foo RU'))
+    await writeFile(join(dir, '.mech/pages/foo/bar.page.md'), hero('Bar EN'))
+    await writeFile(join(dir, '.mech/pages/foo/bar@ru.page.md'), hero('Bar RU'))
+
+    const warnings: string[] = []
+    const { pages: written } = await exportProject(dir, i18nSsr, { onWarn: (m) => warnings.push(m) })
+    expect(written).toEqual(expect.arrayContaining(['/foo', '/ru/foo', '/foo/bar', '/ru/foo/bar']))
+    expect(await readFile(join(dir, 'export/ru/foo/index.html'), 'utf-8')).toContain('<h1>Foo RU</h1>')
+    expect(await readFile(join(dir, 'export/foo/index.html'), 'utf-8')).toContain(
+      '<link rel="alternate" hreflang="ru" href="https://x.com/ru/foo/">',
+    )
+    expect(warnings.some((w) => w.includes('both claim'))).toBe(false)
+
+    // Both files claiming /foo: the index wins, as in dev, and the export says so.
+    await writeFile(join(dir, '.mech/pages/foo/index.page.md'), hero('Index EN'))
+    await exportProject(dir, i18nSsr, { onWarn: (m) => warnings.push(m) })
+    expect(await readFile(join(dir, 'export/foo/index.html'), 'utf-8')).toContain('<h1>Index EN</h1>')
+    expect(warnings.some((w) => w.includes('pages/foo.page.md and pages/foo/index.page.md both claim /foo'))).toBe(true)
+  })
+
   it('skips untranslated pages and warns per locale (no /ru output, no alternates)', async () => {
     await writeFile(
       join(dir, '.mech/pages/solo.page.md'),

@@ -216,12 +216,41 @@ const writeFile = (mech: Mech, file: string, page: PageFile): void => {
  * The page file a URL path resolves to, relative to the `.mech` root. A
  * `locale` (a non-default locale code) targets the `@<locale>` translation
  * file; undefined targets the base (default-locale) file.
+ *
+ * `/foo` may be stored as `foo.page.md` or as `foo/index.page.md`, and a
+ * `foo.page.md` may sit next to a `foo/` folder holding its child pages. So the
+ * base file that exists decides (the index wins when both do, see
+ * {@link pagePathConflicts}); only a page that has no file yet falls back to
+ * the shape of the tree. A translation always follows its base file.
  */
 function pageFile(files: ContentFiles, urlPath: string, locale?: string): string {
   const normalized = urlPath.trim().replace(/\/+$/, '').replace(/^\/+/, '')
-  const asDirectory = normalized === '' || files.isDir(`${PAGES}/${normalized}`)
-  const relativePath = asDirectory ? `${normalized}/index${EXT}`.replace(/^\//, '') : `${normalized}${EXT}`
-  return localizeFile(`${PAGES}/${relativePath}`, locale)
+  if (normalized === '') return localizeFile(`${PAGES}/index${EXT}`, locale)
+  const asIndex = `${PAGES}/${normalized}/index${EXT}`
+  const asFile = `${PAGES}/${normalized}${EXT}`
+  const useIndex = files.isDir(`${PAGES}/${normalized}`) && (files.has(asIndex) || !files.has(asFile))
+  return localizeFile(useIndex ? asIndex : asFile, locale)
+}
+
+/**
+ * Logical paths claimed by two base files, `foo.page.md` and
+ * `foo/index.page.md`. The index is the one that is read and written; the other
+ * is shadowed, which is worth a warning wherever pages are loaded.
+ */
+export function pagePathConflicts(mech: Mech): { path: string; used: string; shadowed: string }[] {
+  const files = contentFilesOf(mech)
+  const out: { path: string; used: string; shadowed: string }[] = []
+  for (const file of files.list(PAGES)) {
+    if (!file.endsWith(`/index${EXT}`) || dirOf(file) === PAGES) continue
+    const shadowed = `${dirOf(file)}${EXT}`
+    if (files.has(shadowed)) out.push({ path: pageOfFile(file)!.path, used: file, shadowed })
+  }
+  return out
+}
+
+/** The warning text for one {@link pagePathConflicts} entry. */
+export function pagePathConflictMessage(conflict: { path: string; used: string; shadowed: string }): string {
+  return `[mechanica] ${conflict.shadowed} and ${conflict.used} both claim ${conflict.path}: ${conflict.used} is used, ${conflict.shadowed} is ignored. Remove or rename one of them.`
 }
 
 /** Resolve a URL path to its page file on disk under `<mechDir>/pages` (see {@link pageFile}). */

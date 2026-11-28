@@ -43,7 +43,7 @@ import {
 } from '../server/assets-store'
 import { readSiteData, readFoldersData, readFolderData, readSiteLocaleOverride } from '../server/data-store'
 import { analyzeImageBuffer, hasSharp } from '../server/image-preview'
-import { getPagePath, listPages, setPageCodec } from '../server/pages-store'
+import { getPagePath, listPages, pagePathConflictMessage, pagePathConflicts, setPageCodec } from '../server/pages-store'
 import { buildRichTextCodec } from '../server/rich-text-codec'
 import { blockAssetLinks, BLOCKS_MANIFEST_FILE, type BlockChunkRef, type ViteManifest } from './page-assets'
 
@@ -110,8 +110,12 @@ async function readPages(
 
   const EXT = '.page.md'
   const pages: ExportPage[] = []
+  const present = new Set(entries.map((entry) => entry.replace(/\\/g, '/')))
   for (const relative of entries) {
     if (!relative.endsWith(EXT)) continue
+    // `foo.page.md` next to `foo/index.page.md`: the index is the page (as in
+    // dev, see `pageFile`); the caller warns about the shadowed file.
+    if (present.has(`${relative.replace(/\\/g, '/').slice(0, -EXT.length)}/index${EXT}`)) continue
     const parsed = parse(relative)
     const dir = parsed.dir.replace(/\\/g, '/')
     const base = parsed.base.slice(0, -EXT.length)
@@ -521,6 +525,7 @@ export async function exportProject(
   const richText = buildRichTextCodec(ssr.blocksList)
   const foldersData = readFoldersData(join(cwd, '.mech'))
   const defaultPages = await readPages(join(cwd, '.mech/pages'), foldersData, richText)
+  for (const conflict of pagePathConflicts(join(cwd, '.mech'))) warn(pagePathConflictMessage(conflict))
   const projectData = readSiteData(join(cwd, '.mech'))
 
   // Multi-language: render each translation that exists at its locale-prefixed

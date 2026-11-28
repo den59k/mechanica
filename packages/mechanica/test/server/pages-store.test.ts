@@ -18,6 +18,9 @@ import {
   setPageDraft,
   pageVersion,
   pageUrlOf,
+  pageFolderOf,
+  pagePathConflicts,
+  translationsOf,
   setPageBlocks,
   fillImageMeta,
   harvestPageImages,
@@ -194,6 +197,45 @@ describe('getPagePath', () => {
   it('maps a directory path to its index.page.md', () => {
     writePage('docs/index.page.md', { content: [], data: {} })
     expect(getPagePath(mechDir, '/docs')).toBe(join(mechDir, 'pages', 'docs', 'index.page.md'))
+  })
+  it('maps a new page under an existing directory to its index.page.md', () => {
+    writePage('docs/intro.page.md', {})
+    expect(getPagePath(mechDir, '/docs')).toBe(join(mechDir, 'pages', 'docs', 'index.page.md'))
+  })
+})
+
+describe('a <name>.page.md next to a <name>/ folder', () => {
+  beforeEach(() => {
+    writePage('foo.page.md', { name: 'Foo' })
+    writePage('foo@ru.page.md', { name: 'Фу' })
+    writePage('foo/bar.page.md', { name: 'Bar' })
+  })
+
+  it('is the page at that path, in every locale', () => {
+    expect(getPagePath(mechDir, '/foo')).toBe(join(mechDir, 'pages', 'foo.page.md'))
+    expect(getPagePath(mechDir, '/foo', 'ru')).toBe(join(mechDir, 'pages', 'foo@ru.page.md'))
+    expect(readPage(mechDir, '/foo').name).toBe('Foo')
+    expect(readPage(mechDir, '/foo', 'ru').name).toBe('Фу')
+    expect(pageVersion(mechDir, '/foo')).not.toBeNull()
+    expect(pageFolderOf(mechDir, '/foo')).toBeNull()
+    expect(translationsOf(mechDir, '/foo', { default: 'en', all: ['en', 'ru'] } as LocalesConfig)).toEqual(['en', 'ru'])
+  })
+
+  it('is written in place, never shadowed by a new index file', () => {
+    savePage(mechDir, '/foo', { data: { a: 1 } })
+    renamePage(mechDir, '/foo', 'Renamed')
+    expect(fs.existsSync(join(mechDir, 'pages', 'foo', 'index.page.md'))).toBe(false)
+    expect(readPage(mechDir, '/foo')).toMatchObject({ name: 'Renamed', data: { a: 1 } })
+    expect(readPage(mechDir, '/foo', 'ru').name).toBe('Renamed')
+  })
+
+  it('loses to foo/index.page.md when both exist, and that is reported', () => {
+    expect(pagePathConflicts(mechDir)).toEqual([])
+    writePage('foo/index.page.md', { name: 'Index' })
+    expect(readPage(mechDir, '/foo').name).toBe('Index')
+    expect(pagePathConflicts(mechDir)).toEqual([
+      { path: '/foo', used: 'pages/foo/index.page.md', shadowed: 'pages/foo.page.md' },
+    ])
   })
 })
 
