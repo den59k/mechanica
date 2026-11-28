@@ -30,6 +30,19 @@ describe('applySeoTags', () => {
     expect(html).toContain('<meta property="og:url" content="https://x.com/about/">')
   })
 
+  it('keeps replacement patterns in injected tags literal', () => {
+    const html = applySeoTags(page(), {
+      siteUrl: 'https://x.com',
+      path: '/a/b',
+      breadcrumbs: [
+        { name: 'Home', path: '/' },
+        { name: "Regex $' and $&", path: '/a/b' },
+      ],
+    })
+    expect(html).toContain(`"name":"Regex $' and $&"`)
+    expect(html.match(/<\/head>/g)).toHaveLength(1)
+  })
+
   it('never duplicates tags the template already has', () => {
     const authored = page('<link rel="canonical" href="https://x.com/custom"><meta property="og:url" content="https://x.com/custom">')
     const html = applySeoTags(authored, { siteUrl: 'https://x.com', path: '/about' })

@@ -58,6 +58,22 @@ describe('passDataToHTML', () => {
 })
 
 describe('generatePage', () => {
+  it('keeps replacement patterns in the content literal ($\', $&, $`, $$)', async () => {
+    const code = "/'@1$'/ $& $` $$ $1"
+    const { html } = await generatePage({
+      index,
+      blocksMap,
+      dataEntries: [],
+      state: { content: [{ id: '1', blockId: 'hero', data: { title: code } }], data: {} },
+      render: () => '<h1>x</h1>',
+      pageLinks: () => [`<link rel="preload" href="/a$'b$&c">`],
+      path: '/',
+    })
+    const json = html.match(/<script>window\.state=(.*)<\/script>\n<\/body><\/html>$/)![1]!
+    expect(JSON.parse(json).content[0].data.title).toBe(code)
+    expect(html).toContain(`<link rel="preload" href="/a$'b$&c">\n</head>`)
+  })
+
   it('renders content into #app and serializes state', async () => {
     const { html } = await generatePage({
       index,

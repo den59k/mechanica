@@ -37,6 +37,17 @@ describe('renderEditablePage', () => {
     expect(html).not.toContain('__MECHANICA_EDITOR__')
   })
 
+  it('keeps replacement patterns in the state literal', () => {
+    const code = "/'@1$'/ $& $` $$"
+    const html = renderEditablePage(template, {
+      ...state,
+      content: [{ id: 'a', blockId: 'hero', data: { title: code } }],
+    })
+    const json = html.match(/<script>window\.state=(.*?)<\/script>/)![1]!
+    expect(JSON.parse(json).content[0].data.title).toBe(code)
+    expect(html.match(/<div id="app">/g)).toHaveLength(1)
+  })
+
   it('carries the host config and any extra scripts', () => {
     const html = renderEditablePage(template, state, {
       hostConfig: { capabilities: { composer: false } },

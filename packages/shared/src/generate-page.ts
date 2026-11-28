@@ -143,7 +143,10 @@ export async function generatePage(
   index = index.slice(0, start) + rendered + index.slice(end)
 
   const links = options.pageLinks?.(options.state.content) ?? []
-  if (links.length) index = index.replace('</head>', `${links.join('\n')}\n</head>`)
+  // Inserts below pass a function: in a replacement *string*, `$'`, `$&` and
+  // friends expand, so content holding one (a regex in a code sample) would
+  // copy part of the document into the output.
+  if (links.length) index = index.replace('</head>', () => `${links.join('\n')}\n</head>`)
 
   if (options.assetsUrl) {
     const base = options.assetsUrl.replace(/\/+$/, '')
@@ -153,7 +156,7 @@ export async function generatePage(
   }
 
   const stateScript = `<script>window.state=${serializeState(state)}</script>`
-  return { html: index.replace('</body>', `${stateScript}\n</body>`), query }
+  return { html: index.replace('</body>', () => `${stateScript}\n</body>`), query }
 }
 
 // Characters that can break out of an inline <script>: `<` (closes the tag via

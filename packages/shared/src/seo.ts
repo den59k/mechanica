@@ -60,7 +60,7 @@ function absolutizeSocialUrls(html: string, siteUrl: string): string {
     const name = tag.match(/(?:property|name)\s*=\s*["']([^"']+)["']/i)?.[1]
     if (!name || !ABSOLUTE_URL_METAS.test(name)) return tag
     // Root-relative only; `//host/…` protocol-relative URLs are left alone.
-    return tag.replace(/(content\s*=\s*["'])\/(?!\/)/i, `$1${base}/`)
+    return tag.replace(/(content\s*=\s*["'])\/(?!\/)/i, (_match, attr) => `${attr}${base}/`)
   })
 }
 
@@ -153,7 +153,8 @@ export function applySeoTags(html: string, options: SeoTagOptions): string {
     )
   }
 
-  if (tags.length) html = html.replace('</head>', `${tags.join('\n')}\n</head>`)
+  // A function, so a `$&` or `$'` in a tag (a breadcrumb name) is not expanded.
+  if (tags.length) html = html.replace('</head>', () => `${tags.join('\n')}\n</head>`)
   return html
 }
 

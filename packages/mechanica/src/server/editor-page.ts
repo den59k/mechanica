@@ -39,7 +39,8 @@ export function renderEditablePage(html: string, state: State, options: Editable
     `<script>window.state=${serializeState(state)}</script>`,
     ...(options.scripts ? [options.scripts] : []),
   ].join('\n')
-  return templated.replace('<body>', `<body>\n${inject}`)
+  // A function: a replacement *string* would expand a `$'` or `$&` in the state.
+  return templated.replace('<body>', () => `<body>\n${inject}`)
 }
 
 /**
