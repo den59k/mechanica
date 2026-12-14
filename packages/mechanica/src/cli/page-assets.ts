@@ -1,7 +1,7 @@
 /**
  * Resolve which built files a page needs for its blocks, from the client
- * build's Vite manifest (`dist/.vite/manifest.json`) plus the plugin-emitted
- * block map (`dist/mechanica-blocks.json`, block id → source file + the
+ * build's Vite manifest (`dist/client/.vite/manifest.json`) plus the plugin-emitted
+ * block map (`dist/client/mechanica-blocks.json`, block id → source file + the
  * output chunk that contains it).
  *
  * Blocks are code-split out of the client entry, so without help the browser

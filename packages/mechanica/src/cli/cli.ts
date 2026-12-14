@@ -14,7 +14,7 @@ import { runThumbs, runBlockThumbs } from './thumbs'
 const HELP = `mechanica — build Vue 3 sites with a visual block editor
 
 Usage:
-  mechanica build           Build the client + SSR bundles into dist/
+  mechanica build           Build into dist/client/ and dist/server/
                             (--editor also builds dist/mechanica-editor/: the
                              site with the editor overlay, for a host that
                              serves editing without the dev server)

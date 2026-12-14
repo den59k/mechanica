@@ -32,19 +32,20 @@ beforeEach(async () => {
   )
 
   // A built `dist`: the index template (with a head placeholder) + an asset.
-  await mkdir(join(dir, 'dist/assets'), { recursive: true })
+  await mkdir(join(dir, 'dist/client/assets'), { recursive: true })
+  await mkdir(join(dir, 'dist/server/assets'), { recursive: true })
   await writeFile(
-    join(dir, 'dist/index.html'),
+    join(dir, 'dist/client/index.html'),
     '<!doctype html><html><head><title>{{ head.title }}</title></head><body><div id="app"></div></body></html>',
   )
-  await writeFile(join(dir, 'dist/assets/logo.png'), 'PNGDATA')
+  await writeFile(join(dir, 'dist/client/assets/logo.png'), 'PNGDATA')
 })
 
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-// Stand in for the loaded `dist/ssr.js` bundle.
+// Stand in for the loaded `dist/server/ssr.js` bundle.
 const ssr: SsrBundle = {
   blocksList: [
     { blockId: 'hero', __name: 'Hero', blockSchema: { name: 'Hero', props: { title: 'string' } } },
@@ -272,12 +273,12 @@ describe('mechanica export (golden)', () => {
   it('serves /assets and /media from a CDN base with assetsUrl, still copying files locally', async () => {
     // A build asset referenced by the template, and an uploaded image on a page.
     await writeFile(
-      join(dir, 'dist/index.html'),
+      join(dir, 'dist/client/index.html'),
       '<!doctype html><html><head><title>{{ head.title }}</title>' +
         '<script type="module" src="/assets/entry.js"></script>' +
         '</head><body><div id="app"></div></body></html>',
     )
-    await writeFile(join(dir, 'dist/assets/entry.js'), 'ENTRY')
+    await writeFile(join(dir, 'dist/client/assets/entry.js'), 'ENTRY')
     await mkdir(join(dir, '.mech/assets'), { recursive: true })
     await writeFile(join(dir, '.mech/assets/pic.png'), 'PIC')
     await writeFile(
@@ -424,9 +425,9 @@ describe('mechanica export (golden)', () => {
   })
 
   it('preloads each page’s block chunks from the build manifest', async () => {
-    await mkdir(join(dir, 'dist/.vite'), { recursive: true })
+    await mkdir(join(dir, 'dist/client/.vite'), { recursive: true })
     await writeFile(
-      join(dir, 'dist/.vite/manifest.json'),
+      join(dir, 'dist/client/.vite/manifest.json'),
       JSON.stringify({
         'src/blocks/Hero.vue': { file: 'assets/Hero-a1.js', css: ['assets/Hero-a1.css'], imports: ['_shared.js'] },
         'src/blocks/Cta.vue': { file: 'assets/Cta-b2.js', css: ['assets/Cta-b2.css'] },
@@ -434,7 +435,7 @@ describe('mechanica export (golden)', () => {
       }),
     )
     await writeFile(
-      join(dir, 'dist/mechanica-blocks.json'),
+      join(dir, 'dist/client/mechanica-blocks.json'),
       JSON.stringify({
         hero: { src: 'src/blocks/Hero.vue', chunk: 'assets/Hero-a1.js' },
         cta: { src: 'src/blocks/Cta.vue', chunk: 'assets/Cta-b2.js' },
@@ -462,15 +463,15 @@ describe('mechanica export (golden)', () => {
 
   it('points block preloads at the CDN base too, for any asset dir name', async () => {
     // A build with a renamed assets dir (Vite `build.assetsDir: 'landing-assets'`).
-    await mkdir(join(dir, 'dist/.vite'), { recursive: true })
+    await mkdir(join(dir, 'dist/client/.vite'), { recursive: true })
     await writeFile(
-      join(dir, 'dist/.vite/manifest.json'),
+      join(dir, 'dist/client/.vite/manifest.json'),
       JSON.stringify({
         'src/blocks/Hero.vue': { file: 'landing-assets/Hero-a1.js', css: ['landing-assets/Hero-a1.css'] },
       }),
     )
     await writeFile(
-      join(dir, 'dist/mechanica-blocks.json'),
+      join(dir, 'dist/client/mechanica-blocks.json'),
       JSON.stringify({ hero: { src: 'src/blocks/Hero.vue', chunk: 'landing-assets/Hero-a1.js' } }),
     )
 
@@ -537,7 +538,7 @@ describe('mechanica export (golden)', () => {
   })
 
   it('fails loudly when index.html has no #app container', async () => {
-    await writeFile(join(dir, 'dist/index.html'), '<!doctype html><html><body></body></html>')
+    await writeFile(join(dir, 'dist/client/index.html'), '<!doctype html><html><body></body></html>')
     await expect(exportProject(dir, ssr)).rejects.toThrow(/id="app"/)
   })
 })
@@ -545,7 +546,7 @@ describe('mechanica export (golden)', () => {
 describe('mechanica export (SEO)', () => {
   it('injects canonical/og:url, absolutizes social images, emits robots.txt and lastmod', async () => {
     await writeFile(
-      join(dir, 'dist/index.html'),
+      join(dir, 'dist/client/index.html'),
       '<!doctype html><html><head><title>{{ head.title }}</title>' +
         '<meta property="og:image" content="/media/cover.jpg">' +
         '</head><body><div id="app"></div></body></html>',
@@ -570,7 +571,7 @@ describe('mechanica export (SEO)', () => {
 
   it('templates {{ page.path }} in the head — identically to dev', async () => {
     await writeFile(
-      join(dir, 'dist/index.html'),
+      join(dir, 'dist/client/index.html'),
       '<!doctype html><html><head><link rel="canonical" href="{{ site.url }}{{ page.path }}/">' +
         '</head><body><div id="app"></div></body></html>',
     )
@@ -626,13 +627,34 @@ describe('mechanica export (SEO)', () => {
     expect(sitemap).toContain('<url><loc>https://acme.test/dated/</loc><lastmod>2020-01-02</lastmod></url>')
   })
 
+  it('exports only client assets even when SSR and the editor emit matching chunk names', async () => {
+    await mkdir(join(dir, 'dist/mechanica-editor/assets'), { recursive: true })
+    await writeFile(join(dir, 'dist/client/assets/visuals.js'), 'browser')
+    await writeFile(join(dir, 'dist/server/assets/visuals.js'), 'server')
+    await writeFile(join(dir, 'dist/server/assets/visuals-private.js'), 'private')
+    await writeFile(join(dir, 'dist/mechanica-editor/assets/visuals.js'), 'editor')
+    await writeFile(join(dir, 'dist/ssr.js'), "export * from './server/ssr.js'")
+    await writeFile(join(dir, 'dist/mechanica-site.json'), '{}')
+    await writeFile(join(dir, 'dist/unknown.js'), 'stale')
+    await mkdir(join(dir, 'export/assets'), { recursive: true })
+    await writeFile(join(dir, 'export/assets/old-ssr.js'), 'stale')
+
+    await exportProject(dir, ssr)
+
+    expect(await readFile(join(dir, 'export/assets/visuals.js'), 'utf-8')).toBe('browser')
+    for (const file of ['assets/visuals-private.js', 'assets/old-ssr.js', 'server', 'client',
+      'mechanica-editor', 'mechanica-site.json', 'unknown.js', 'ssr.js']) {
+      await expect(access(join(dir, 'export', file))).rejects.toMatchObject({ code: 'ENOENT' })
+    }
+  })
+
   it('ships public/ files from dist but keeps build-private artifacts out', async () => {
-    await writeFile(join(dir, 'dist/favicon.ico'), 'ICO')
-    await mkdir(join(dir, 'dist/fonts'), { recursive: true })
-    await writeFile(join(dir, 'dist/fonts/inter.woff2'), 'FONT')
-    await writeFile(join(dir, 'dist/ssr.js'), 'export {}')
-    await writeFile(join(dir, 'dist/mechanica-blocks.json'), '{}')
-    await writeFile(join(dir, 'dist/robots.txt'), 'User-agent: *\nDisallow: /private/\n')
+    await writeFile(join(dir, 'dist/client/favicon.ico'), 'ICO')
+    await mkdir(join(dir, 'dist/client/fonts'), { recursive: true })
+    await writeFile(join(dir, 'dist/client/fonts/inter.woff2'), 'FONT')
+    await writeFile(join(dir, 'dist/server/ssr.js'), 'export {}')
+    await writeFile(join(dir, 'dist/client/mechanica-blocks.json'), '{}')
+    await writeFile(join(dir, 'dist/client/robots.txt'), 'User-agent: *\nDisallow: /private/\n')
 
     await exportProject(dir, ssr, { siteUrl: 'https://acme.test' })
 
@@ -1111,9 +1133,14 @@ describe('mechanica/export (build-free entry)', () => {
     expect(html).toContain('"price":42')
   })
 
-  it('exportBuilt loads dist/ssr.js itself and returns pages + collected warnings', async () => {
+  it('requires a rebuild for a legacy bundle with mixed browser and server assets', async () => {
+    await writeFile(join(dir, 'dist/ssr.js'), 'export {}')
+    await expect(exportBuilt(dir)).rejects.toThrow('Rebuild the project')
+  })
+
+  it('exportBuilt loads dist/server/ssr.js itself and returns pages + collected warnings', async () => {
     await writeFile(
-      join(dir, 'dist/ssr.js'),
+      join(dir, 'dist/server/ssr.js'),
       [
         `export const blocksList = [{ blockId: 'hero', __name: 'Hero', blockSchema: { name: 'Hero', props: { title: 'string' } } }]`,
         `export const dataEntries = []`,

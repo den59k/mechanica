@@ -1,10 +1,11 @@
-import { writeFile, mkdir, rm } from 'node:fs/promises'
+import { copyFile, writeFile, mkdir, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'vite'
 import { EDITOR_DIST_DIR, SITE_MANIFEST_FILE } from 'mechanica-shared'
 import { buildSiteManifest } from '../server/site'
 import { engineVersion } from './platform/engine-version'
+import { buildLayout } from './build-layout'
 
 /**
  * Produce the client and SSR bundles into `dist/`. Uses the project's
@@ -29,10 +30,14 @@ export async function runBuild(options: { editor?: boolean } = {}): Promise<void
 }
 
 async function buildBundles(options: { editor?: boolean }): Promise<void> {
+  const { dist, clientDir, serverDir, serverEntry } = buildLayout(process.cwd())
+  // Clean the entire previous build, including old flat assets and any
+  // optional editor build that this invocation won't regenerate.
+  await rm(dist, { recursive: true, force: true })
   console.info('Building client bundle…')
   // `manifest` maps each module to its emitted chunk + CSS, so `export` can
   // preload exactly the block chunks a page uses (blocks are code-split).
-  await build({ build: { outDir: 'dist', emptyOutDir: true, manifest: true } })
+  await build({ build: { outDir: clientDir, manifest: true } })
 
   console.info('Building SSR bundle…')
   const ssrEntryPath = join(process.cwd(), 'node_modules/.mechanica/ssr-entry.mjs')
@@ -44,8 +49,8 @@ async function buildBundles(options: { editor?: boolean }): Promise<void> {
       ssr: { noExternal: true },
       build: {
         ssr: ssrEntryPath,
-        outDir: 'dist',
-        emptyOutDir: false,
+        outDir: serverDir,
+        copyPublicDir: false,
         rollupOptions: { output: { entryFileNames: 'ssr.js', format: 'es' } },
       },
     })
@@ -53,7 +58,12 @@ async function buildBundles(options: { editor?: boolean }): Promise<void> {
     await rm(ssrEntryPath, { force: true })
   }
 
-  await writeSiteManifest(join(process.cwd(), 'dist'))
+  await writeSiteManifest(dist, serverEntry)
+
+  // The platform's bundle validator requires both entry names at the root.
+  // Keep the SSR implementation and all of its relative imports together.
+  await copyFile(join(clientDir, 'index.html'), join(dist, 'index.html'))
+  await writeFile(join(dist, 'ssr.js'), "export * from './server/ssr.js'\n")
 
   if (options.editor) {
     console.info('Building editor bundle…')
@@ -62,7 +72,7 @@ async function buildBundles(options: { editor?: boolean }): Promise<void> {
     // `dev` mode, the editor overlay — so a host can offer editing without Vite.
     // An env flag rather than a Vite `mode`, which would switch the `.env` files.
     process.env.MECHANICA_EDITOR_BUILD = '1'
-    await build({ build: { outDir: join('dist', EDITOR_DIST_DIR), emptyOutDir: true } })
+    await build({ build: { outDir: join(dist, EDITOR_DIST_DIR), emptyOutDir: true } })
   }
 
   console.info('Build complete → dist/')
@@ -74,10 +84,10 @@ async function buildBundles(options: { editor?: boolean }): Promise<void> {
  * host that serves the editor for this bundle reads the file instead of
  * running the bundle.
  */
-async function writeSiteManifest(distDir: string): Promise<void> {
+async function writeSiteManifest(distDir: string, serverEntry: string): Promise<void> {
   // The query busts the module cache: a second build in one process must not
   // describe the previous bundle.
-  const ssr = await import(`${pathToFileURL(join(distDir, 'ssr.js')).href}?t=${Date.now()}`)
+  const ssr = await import(`${pathToFileURL(serverEntry).href}?t=${Date.now()}`)
   const manifest = buildSiteManifest({
     components: ssr.blocksList ?? [],
     composed: ssr.composedList ?? [],

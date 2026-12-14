@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir, rm, cp, readdir, copyFile, stat, access } from 'node:fs/promises'
 import { dirname, join, parse, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { buildLayout } from './build-layout'
 import {
   applySeoTags,
   auditPageHtml,
@@ -25,8 +26,6 @@ import {
   type QuerySource,
   type RenderResult,
   type SitemapEntry,
-  SITE_MANIFEST_FILE,
-  EDITOR_DIST_DIR,
   type VirtualPage,
 } from 'mechanica-shared'
 import { parsePage, PageParseError, type PageDoc, type RichTextCodec } from 'mechanica-shared/page-format'
@@ -236,7 +235,7 @@ function breadcrumbsFor(path: string, names: Map<string, string>): { name: strin
   return trail.filter((p) => names.has(p)).map((p) => ({ name: names.get(p)!, path: p }))
 }
 
-/** An already-built SSR bundle (`dist/ssr.js`) exposes these. */
+/** An already-built SSR bundle (`dist/server/ssr.js`) exposes these. */
 export interface SsrBundle {
   /**
    * Render a page state to HTML. Newer bundles take a context with a
@@ -351,12 +350,12 @@ export interface ExportedUploads {
  * `mechanica build`) may not have them — links are simply skipped then.
  */
 async function readBlockAssets(
-  cwd: string,
+  clientDir: string,
 ): Promise<{ manifest: ViteManifest; blockFiles: Record<string, BlockChunkRef> } | null> {
   try {
     const [manifest, blockFiles] = await Promise.all([
-      readFile(join(cwd, 'dist/.vite/manifest.json'), 'utf-8').then(JSON.parse),
-      readFile(join(cwd, 'dist', BLOCKS_MANIFEST_FILE), 'utf-8').then(JSON.parse),
+      readFile(join(clientDir, '.vite/manifest.json'), 'utf-8').then(JSON.parse),
+      readFile(join(clientDir, BLOCKS_MANIFEST_FILE), 'utf-8').then(JSON.parse),
     ])
     return { manifest, blockFiles }
   } catch {
@@ -486,7 +485,7 @@ async function backfillImageMeta(
  * Statically render every page of an already-built project into `export/`,
  * returning the generated page paths. This is the post-build core of
  * {@link runExport}, isolated so it can be tested without a Vite build: it
- * expects `<cwd>/dist` (index.html, assets, the loaded `ssr` bundle) and that
+ * expects `<cwd>/dist/client` (index.html and assets), the loaded SSR bundle, and that
  * field schemas have been registered; it reads pages + scoped data from
  * `<cwd>/.mech`.
  *
@@ -506,7 +505,8 @@ export async function exportProject(
 ): Promise<{ pages: string[]; uploads: ExportedUploads }> {
   const warn = options.onWarn ?? ((message: string) => console.warn(message))
   const assets = options.assets ?? fsAssetStore(join(cwd, '.mech'))
-  const index = await readFile(join(cwd, 'dist/index.html'), 'utf-8')
+  const { clientDir } = buildLayout(cwd)
+  const index = await readFile(join(clientDir, 'index.html'), 'utf-8')
 
   // CLI flags win over the site config baked into the SSR bundle.
   const siteUrl = options.siteUrl ?? ssr.site?.url
@@ -673,14 +673,12 @@ export async function exportProject(
     await rm(join(exportDir, entry), { recursive: true, force: true })
   }
 
-  // Ship everything the build produced except its private artifacts: the
-  // bundled assets plus whatever Vite copied from `public/` (favicon,
-  // robots.txt, fonts, site-verification files) — those must reach the export.
-  const DIST_PRIVATE = new Set(['index.html', 'ssr.js', 'ssr.js.map', '.vite', BLOCKS_MANIFEST_FILE, SITE_MANIFEST_FILE, EDITOR_DIST_DIR])
-  const distEntries = (await readdir(join(cwd, 'dist')).catch(() => [])) as string[]
-  for (const entry of distEntries) {
-    if (DIST_PRIVATE.has(entry)) continue
-    await cp(join(cwd, 'dist', entry), join(exportDir, entry), { recursive: true })
+  // Only the browser build owns public output (including Vite's public/
+  // files). Never enumerate dist/ here: SSR chunks can have arbitrary names.
+  const privateFiles = new Set(['index.html', '.vite', BLOCKS_MANIFEST_FILE])
+  for (const entry of await readdir(clientDir)) {
+    if (privateFiles.has(entry)) continue
+    await cp(join(clientDir, entry), join(exportDir, entry), { recursive: true })
   }
 
   // Uploads: remember which ones pages actually reference, so exactly those
@@ -703,7 +701,7 @@ export async function exportProject(
 
   // Blocks are code-split in the client build: give each page stylesheet +
   // modulepreload links for exactly the block chunks its content uses.
-  const blockAssets = await readBlockAssets(cwd)
+  const blockAssets = await readBlockAssets(clientDir)
   const pageLinks = blockAssets
     ? (content: any[]): string[] => {
         // A placed composed block contributes the compiled blocks its template
@@ -960,7 +958,7 @@ export interface ExportResult {
 }
 
 /**
- * Statically render an already-built project: load `<cwd>/dist/ssr.js` and run
+ * Statically render an already-built project: load `<cwd>/dist/server/ssr.js` and run
  * {@link exportProject} over `<cwd>/dist` + `<cwd>/.mech`. Never builds and
  * never loads Vite — this is the entry a hosted render service calls on a
  * bundle a developer pushed (`import { exportBuilt } from 'mechanica/export'`).
@@ -977,7 +975,14 @@ export async function exportBuilt(cwd: string, options: ExportOptions = {}): Pro
     ;(options.onWarn ?? console.warn)(message)
   }
 
-  const ssr = (await import(pathToFileURL(join(cwd, 'dist/ssr.js')).href)) as SsrBundle
+  const { serverEntry } = buildLayout(cwd)
+  // A flat legacy build can mix private chunks with browser assets. Never
+  // fall back to copying it as though it were a client directory.
+  await access(serverEntry).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error
+    throw new Error('Missing dist/server/ssr.js. Rebuild the project with this version of mechanica build.')
+  })
+  const ssr = (await import(pathToFileURL(serverEntry).href)) as SsrBundle
   const { pages, uploads } = await exportProject(cwd, ssr, { ...options, onWarn })
   return { pages, warnings, uploads }
 }

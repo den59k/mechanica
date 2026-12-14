@@ -364,7 +364,7 @@ These drive a locally installed Chrome or Edge (or `--browser <path>`) and need 
 | Command | What it does |
 | --- | --- |
 | `mechanica export` | Build, then render every page to static HTML in `export/`. Flags: `--site-url`, `--site-name`, `--assets-url` (serve `/assets` and `/media` from a CDN) |
-| `mechanica build` | Build the client and server bundles into `dist/` (`export` runs this for you) |
+| `mechanica build` | Build browser files into `dist/client/` and SSR into `dist/server/`. Add `--editor` for `dist/mechanica-editor/`. |
 | `mechanica shot <blockId \| /path \| url \| file.html>` | Screenshot a block, a page, any URL or a local HTML file (a design handoff; no dev server needed). Flags: `--width`, `--section <css>` (repeatable, one PNG each; also inside open shadow roots, `#name` also finds the block `[data-block-id="name"]`), `--scroll <px[,px…]>` (the viewport after scrolling), `--no-freeze`, `--full`, `--data` (blocks), `--out`, `--server`, `--browser` |
 | `mechanica thumbs [--blocks]` | Regenerate page or block thumbnails for the editor |
 | `mechanica images` | Generate image dimensions and blur-up previews for `.mech/assets` (needs `sharp`; `--force` redoes all) |
@@ -373,6 +373,12 @@ These drive a locally installed Chrome or Edge (or `--browser <path>`) and need 
 | `mechanica push` | Publish the committed project to the platform: pull what was edited online, send the uploads it lacks, `git push`, build and upload the bundle when the code changed, wait for the deploy. It pushes the branch that is checked out, under its own name: the first branch a site is pushed is the site itself, any other is deployed to an address of its own (`<slug>--<branch>`) with its own online editor — a branch name is lowercase letters, digits and single hyphens |
 | `mechanica assets pull` | Download the uploads made in the platform's online editor that this project lacks (the dev server fetches them one by one on demand) |
 | `mechanica migrate` | Bring `.mech` content written by an older version up to the current format: uploads are addressed as `/media/<file>` (2.0 wrote `/@mechanica/assets/<file>`) |
+
+### Build output
+
+Deploy `export/` to a static host. The exporter renders pages with `dist/server/ssr.js` and copies browser assets and public files from `dist/client/`. Server chunks, editor files and build manifests stay private.
+
+Keep the whole `dist/` directory together for platform uploads. The root `index.html` and `ssr.js` satisfy the platform bundle format. Render services should use the same Mechanica version that built the bundle. Rebuild older flat bundles before using the new `exportBuilt` API. Running `mechanica export` does this automatically.
 
 ## Plugin options
 
