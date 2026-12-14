@@ -204,7 +204,7 @@ import { cloneBlock } from './lib/content-tree'
 import { createDragController, dragKey } from './lib/drag-controller'
 import { createHistory } from './lib/history'
 import { resolveShortcut } from './lib/shortcuts'
-import { pushStateUpdate, runtimeLayoutNames } from './lib/bridge'
+import { useEditorBridge } from './lib/bridge'
 import { editorBackend } from './lib/backend'
 import { useBlockFrames } from './lib/use-block-frames'
 import { commentOnClick, commentsKey, createCommentsStore } from './lib/comments'
@@ -264,6 +264,7 @@ provide('mechFileUploader', props.uploadFile ?? null)
 provide('mechDerivedUploader', props.uploadDerived ?? null)
 provide('mechImageLibrary', props.listImages ?? null)
 
+const bridge = useEditorBridge()
 const drag = createDragController(store)
 provide(dragKey, drag)
 
@@ -277,7 +278,7 @@ const openPageSetup = () => dialog.open(DataDialog, { setup: true })
 const hasPageDialog = computed(
   () =>
     store.dataEntries.some((entry) => dataEntryAvailableIn(entry, store.folder)) ||
-    runtimeLayoutNames().length > 1 ||
+    (bridge?.layoutNames.length ?? 0) > 1 ||
     store.blocks.some((block) => block.page && !block.hidden),
 )
 
@@ -475,7 +476,7 @@ watch(
       else delete page.layout
       currentPageMeta = page
     }
-    pushStateUpdate({ content: snapshot.content as never, data: clone(store.effective), page })
+    bridge?.pushStateUpdate({ content: snapshot.content as never, data: clone(store.effective), page })
     props.onChange?.(snapshot)
   },
   { deep: true },
@@ -503,7 +504,7 @@ watch(
     store.baseContent = next.baseContent ? clone(next.baseContent) : null
     currentPageMeta = next.page ? clone(next.page) : undefined
     lastPushedLayout = store.layout
-    pushStateUpdate({
+    bridge?.pushStateUpdate({
       content: clone(store.content) as never,
       data: clone(store.effective),
       page: next.page ? clone(next.page) : undefined,

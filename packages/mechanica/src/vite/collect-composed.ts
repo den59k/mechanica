@@ -43,7 +43,8 @@ export function loadComposedDefinitions(
  * definitions baked in as a JSON literal (they are data, never imports). Loaded
  * by the client/SSR/preview entries, which register them into the block set.
  */
-export function collectComposed(dir: string, onError?: (file: string, error: unknown) => void): string {
+export function collectComposed(dir: string, onError?: (file: string, error: unknown) => void, clientOnly = false): string {
   const defs = loadComposedDefinitions(dir, onError)
-  return `export const composedList = ${JSON.stringify(defs)}\n`
+  const blocks = clientOnly ? defs.map(({ id, template }) => ({ id, template })) : defs
+  return `export const composedList = ${JSON.stringify(blocks)}\n`
 }

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { h, nextTick } from 'vue'
 import { defineMechanicaApp, createMechanicaApp } from '@/core/define-mechanica-app'
 import { Layout, useLayout, resolveLayoutName } from '@/core/layout'
-import { pushStateUpdate } from '@/editor/lib/bridge'
+import { createEditorBridge } from '@/editor/lib/bridge'
 import type { State } from 'mechanica-shared'
 
 const SiteLayout = { render: () => h('div', { class: 'site-shell' }, 'site') }
@@ -55,12 +55,15 @@ describe('<Layout>', () => {
   })
 
   it('switches live when the editor pushes a page meta with a new layout', async () => {
-    const el = mount({ content: [], data: {}, page: { path: '/x' } }, { site: SiteLayout, docs: DocsLayout })
+    const app = createMechanicaApp({ root: Root, layouts: { site: SiteLayout, docs: DocsLayout } }, {
+      mode: 'dev', state: { content: [], data: {}, page: { path: '/x' } },
+    })
+    const el = document.createElement('div')
+    app.mount(el)
     expect(el.querySelector('.site-shell')).toBeTruthy()
 
     // Same channel the editor's layout picker uses.
-    pushStateUpdate({ content: [], page: { path: '/x', layout: 'docs' } })
-    await new Promise((resolve) => setTimeout(resolve, 0)) // postMessage delivery
+    createEditorBridge(app).pushStateUpdate({ content: [], page: { path: '/x', layout: 'docs' } })
     await nextTick()
     expect(el.querySelector('.docs-shell')).toBeTruthy()
     expect(el.querySelector('.site-shell')).toBeNull()

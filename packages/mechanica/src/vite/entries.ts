@@ -78,8 +78,8 @@ export function generateClientEntry(options: ClientEntryOptions): string {
     `const state = window.state ?? { content: [], data: {} }`,
     `registerComponents(blocksMap)`,
     ...resolveQuery,
-    `createMechanicaApp(definition, { ${hydrate}mode: ${JSON.stringify(options.mode)}, state, blocks: blocksMap, composed: composedList${options.mode === 'dev' ? ', resolveQuery' : ''} })`,
-    `  .mount(${JSON.stringify(options.mount)})`,
+    `${options.mode === 'dev' ? 'export ' : ''}const siteApp = createMechanicaApp(definition, { ${hydrate}mode: ${JSON.stringify(options.mode)}, state, blocks: blocksMap, composed: composedList${options.mode === 'dev' ? ', resolveQuery' : ''} })`,
+    `siteApp.mount(${JSON.stringify(options.mount)})`,
     ``,
   ].join('\n')
 }

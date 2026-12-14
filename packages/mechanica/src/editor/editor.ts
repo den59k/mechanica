@@ -1,3 +1,5 @@
+import { siteApp } from 'virtual:mechanica/client'
+import { createEditorBridge, editorBridgeKey } from './lib/bridge'
 import { createApp, shallowRef } from 'vue'
 import { blocksList } from 'virtual:mechanica/blocks'
 import { composedList } from 'virtual:mechanica/composed'
@@ -203,4 +205,6 @@ createApp(EditorApp, {
   save: saveController,
   externalState,
   navigation,
-}).mount(mountPoint)
+})
+  .provide(editorBridgeKey, createEditorBridge(siteApp))
+  .mount(mountPoint)

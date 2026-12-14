@@ -1,3 +1,4 @@
+import { clientOnly } from './build-target'
 import { inject, nextTick, shallowReactive, type ShallowRef } from 'vue'
 import type { ContentBlock, State } from 'mechanica-shared'
 import { mechanicaKey, type MechanicaMode } from './state'
@@ -129,7 +130,7 @@ export function createRouter(
     content.value = state.content
     currentRoute.path = path
 
-    if (options.mode === 'dev' && typeof document !== 'undefined') {
+    if (!clientOnly && options.mode === 'dev' && typeof document !== 'undefined') {
       const event = new Event('mechanica:navigate')
       Object.assign(event, { detail: { path, content: content.value, data } })
       document.dispatchEvent(event)

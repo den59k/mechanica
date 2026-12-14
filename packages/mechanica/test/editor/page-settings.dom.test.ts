@@ -1,12 +1,11 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { registerFieldSchemas } from 'mechanica-shared'
 import { createEditorStore, editorStoreKey, type EditorStore } from '@/editor/lib/store'
 import PageSettings from '@/editor/components/PageSettings.vue'
+import { editorBridgeKey } from '@/editor/lib/bridge'
 
 registerFieldSchemas(() => {})
-
-const RUNTIME_KEY = '__MECHANICA_RUNTIME__'
 
 const components = [
   { blockId: 'hero', __name: 'Hero', blockSchema: { name: 'Hero', props: { title: 'string' } } },
@@ -17,17 +16,10 @@ function mount(store: EditorStore) {
   const el = document.createElement('div')
   const app = createApp({ render: () => h(PageSettings) })
   app.provide(editorStoreKey, store)
+  app.provide(editorBridgeKey, { layoutNames: ['site', 'bare'], pushStateUpdate() {} })
   app.mount(el)
   return el
 }
-
-beforeEach(() => {
-  // PageSettings reads the app's layout names off the runtime bridge.
-  ;(window as unknown as Record<string, unknown>)[RUNTIME_KEY] = { layoutNames: ['site', 'bare'] }
-})
-afterEach(() => {
-  delete (window as unknown as Record<string, unknown>)[RUNTIME_KEY]
-})
 
 describe('PageSettings (page setup pane)', () => {
   it('shows layout radio cards, marks the default, and writes the store layout', () => {

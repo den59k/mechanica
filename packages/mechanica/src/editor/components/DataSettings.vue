@@ -86,7 +86,7 @@ import { computed, inject, ref } from 'vue'
 import { localeLabel, type DataScope, type LocalesConfig, type State } from 'mechanica-shared'
 import { editorStoreKey } from '../lib/store'
 import { dataEntryAvailableIn } from '../lib/data-meta'
-import { runtimeLayoutNames } from '../lib/bridge'
+import { useEditorBridge } from '../lib/bridge'
 import SchemaForm from '../props-panel/SchemaForm.vue'
 import VSegmented, { type SegmentedOption } from './VSegmented.vue'
 import VIcon from './VIcon.vue'
@@ -105,7 +105,7 @@ const localeName = (code: string | null) => (code ? localeLabel(localeConfig, co
 // offer: several layouts, or page templates.
 const PAGE_SETUP = '$page-setup'
 const hasPageSetup =
-  runtimeLayoutNames().length > 1 || store.blocks.some((block) => block.page && !block.hidden)
+  (useEditorBridge()?.layoutNames.length ?? 0) > 1 || store.blocks.some((block) => block.page && !block.hidden)
 
 // Folder-pinned entries (`defineData({ folder })`) are only drawn on pages under
 // that folder — the value's scope is unaffected, this just filters the rail.

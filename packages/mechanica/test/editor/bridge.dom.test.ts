@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { mergeData, exposeRuntime, pushStateUpdate, hasRuntime } from '@/editor/lib/bridge'
+import { mergeData, createEditorBridge } from '@/editor/lib/bridge'
+import { inject } from 'vue'
+import { createMechanicaApp, mechanicaKey } from '@/core'
 
 describe('mergeData', () => {
   it('updates values, adds new keys and drops removed ones', () => {
@@ -16,34 +18,29 @@ describe('mergeData', () => {
   })
 })
 
-describe('bridge round-trip', () => {
-  it('delivers an editor update to the exposed runtime', async () => {
-    const received: { content?: unknown[]; data?: Record<string, unknown> } = {}
-    const dispose = exposeRuntime({
-      setContent: (content) => void (received.content = content),
-      mergeData: (data) => void (received.data = data),
+describe('editor isolation', () => {
+  it.each(['client', 'dev'] as const)('ignores legacy state messages in %s mode', (mode) => {
+    const app = createMechanicaApp({ root: { render: () => null } }, {
+      mode, state: { content: [], data: {}, page: { path: '/' } },
     })
-
-    expect(hasRuntime()).toBe(true)
-    pushStateUpdate({ content: [{ id: '1', blockId: 'x', data: {} }], data: { h: { a: 1 } } })
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    expect(received.content).toHaveLength(1)
-    expect(received.data).toEqual({ h: { a: 1 } })
-
-    dispose()
-    expect(hasRuntime()).toBe(false)
-  })
-
-  it('ignores unrelated window messages', async () => {
-    let called = false
-    const dispose = exposeRuntime({
-      setContent: () => void (called = true),
-      mergeData: () => {},
-    })
-    window.postMessage({ type: 'something-else' }, '*')
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(called).toBe(false)
-    dispose()
+    app.mount(document.createElement('div'))
+    const ctx = app.runWithContext(() => inject(mechanicaKey))!
+    const payload = { content: [{ id: '1', blockId: 'x', data: {} }], data: { h: { a: 1 } }, page: { path: '/x' } }
+    expect('__MECHANICA_RUNTIME__' in window).toBe(false)
+    window.dispatchEvent(new MessageEvent('message', {
+      data: { type: 'mechanica:update-state', version: 1, payload },
+    }))
+    expect(ctx.content.value).toEqual([])
+    expect(ctx.data).toEqual({})
+    expect(ctx.page.path).toBe('/')
+    if (mode === 'client') {
+      expect(() => createEditorBridge(app)).toThrow('requires a dev app')
+    } else {
+      createEditorBridge(app).pushStateUpdate(payload)
+      expect(ctx.content.value).toEqual(payload.content)
+      expect(ctx.data).toEqual(payload.data)
+      expect(ctx.page.path).toBe('/x')
+    }
+    app.unmount()
   })
 })

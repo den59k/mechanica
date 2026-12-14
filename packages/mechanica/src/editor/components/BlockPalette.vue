@@ -95,7 +95,7 @@ import type { BlocksMap } from '../../core/state'
 import { editorStoreKey } from '../lib/store'
 import { dragKey } from '../lib/drag-controller'
 import { blockAvailableIn, blockAvailableForLayout, compareBlocks } from '../lib/block-meta'
-import { runtimeLayoutNames } from '../lib/bridge'
+import { useEditorBridge } from '../lib/bridge'
 import { navigationKey, fallbackNavigation } from '../lib/navigation'
 import { createRootFrame } from '../composer/lib/normalize-template'
 import { uid } from '../lib/content-tree'
@@ -111,7 +111,7 @@ const search = ref('')
 const pageEmpty = computed(() => store.content.length === 0)
 
 // The effective layout this page renders with — its own, or the app's default.
-const layoutNames = runtimeLayoutNames()
+const layoutNames = useEditorBridge()?.layoutNames ?? []
 const currentLayout = computed(() => store.layout ?? layoutNames[0] ?? null)
 
 // Scope filters (folder + layout) apply to everything the palette offers.

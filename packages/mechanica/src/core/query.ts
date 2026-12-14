@@ -1,3 +1,4 @@
+import { clientOnly } from './build-target'
 import { inject, onServerPrefetch, reactive } from 'vue'
 import { mechanicaKey } from './state'
 
@@ -27,7 +28,7 @@ export function runQuery<T extends object>(key: string, initial: T): T {
     if (ctx.resolveQuery) {
       onServerPrefetch(async () => assignInto(value, await ctx.resolveQuery!(key)))
     }
-  } else if (ctx.mode === 'dev') {
+  } else if (!clientOnly && ctx.mode === 'dev') {
     if (ctx.resolveQuery) {
       void Promise.resolve(ctx.resolveQuery(key)).then((result) => assignInto(value, result))
     }

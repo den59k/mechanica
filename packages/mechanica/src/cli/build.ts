@@ -16,6 +16,19 @@ import { engineVersion } from './platform/engine-version'
  * entry, site url/name) all ride the bundle without duplication here.
  */
 export async function runBuild(options: { editor?: boolean } = {}): Promise<void> {
+  // Only the explicit editor pass may select the editor entry. In particular,
+  // an inherited flag must never turn the public output into an editor build.
+  const previous = process.env.MECHANICA_EDITOR_BUILD
+  delete process.env.MECHANICA_EDITOR_BUILD
+  try {
+    await buildBundles(options)
+  } finally {
+    if (previous !== undefined) process.env.MECHANICA_EDITOR_BUILD = previous
+    else delete process.env.MECHANICA_EDITOR_BUILD
+  }
+}
+
+async function buildBundles(options: { editor?: boolean }): Promise<void> {
   console.info('Building client bundle…')
   // `manifest` maps each module to its emitted chunk + CSS, so `export` can
   // preload exactly the block chunks a page uses (blocks are code-split).
@@ -49,11 +62,7 @@ export async function runBuild(options: { editor?: boolean } = {}): Promise<void
     // `dev` mode, the editor overlay — so a host can offer editing without Vite.
     // An env flag rather than a Vite `mode`, which would switch the `.env` files.
     process.env.MECHANICA_EDITOR_BUILD = '1'
-    try {
-      await build({ build: { outDir: join('dist', EDITOR_DIST_DIR), emptyOutDir: true } })
-    } finally {
-      delete process.env.MECHANICA_EDITOR_BUILD
-    }
+    await build({ build: { outDir: join('dist', EDITOR_DIST_DIR), emptyOutDir: true } })
   }
 
   console.info('Build complete → dist/')

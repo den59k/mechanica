@@ -16,7 +16,7 @@
  * When no manifest file exists it degrades to inert exports, so a site without a
  * design system still builds.
  */
-export function generateComponentsModule(manifestSpecifier: string | null): string {
+export function generateComponentsModule(manifestSpecifier: string | null, clientOnly = false): string {
   if (!manifestSpecifier) {
     return [
       'export const registerComponents = (blocks) => blocks',
@@ -43,16 +43,18 @@ export function generateComponentsModule(manifestSpecifier: string | null): stri
     `  return blocks`,
     `}`,
     ``,
-    `/** Composer-palette metadata for every component; string entries carry a \`ref\` to a compiled block. */`,
-    `export const componentDefs = Object.keys(components).map((id) => {`,
-    `  const entry = components[id]`,
-    `  return typeof entry === 'string'`,
-    `    ? { id, ref: entry }`,
-    `    : { id, name: entry.name, icon: entry.icon, props: entry.props, previewData: entry.previewData }`,
-    `})`,
-    ``,
-    `/** The site's design-system classes, normalized for the composer's Style select. */`,
-    `export const classDefs = normalizeClassManifest(manifest.classes)`,
+    ...(clientOnly ? [] : [
+      `/** Composer-palette metadata for every component; string entries carry a \`ref\` to a compiled block. */`,
+      `export const componentDefs = Object.keys(components).map((id) => {`,
+      `  const entry = components[id]`,
+      `  return typeof entry === 'string'`,
+      `    ? { id, ref: entry }`,
+      `    : { id, name: entry.name, icon: entry.icon, props: entry.props, previewData: entry.previewData }`,
+      `})`,
+      ``,
+      `/** The site's design-system classes, normalized for the composer's Style select. */`,
+      `export const classDefs = normalizeClassManifest(manifest.classes)`,
+    ]),
     ``,
   ].join('\n')
 }

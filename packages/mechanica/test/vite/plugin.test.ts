@@ -128,10 +128,11 @@ const props = defineBlock({ chunk: 'charts', props: { title: 'string' } })
   })
 
   it('exposes hydration mismatches in the production bundle on MECHANICA_HYDRATION_DEBUG', () => {
-    expect(callHook(mechanica().config, {}, { command: 'build', isSsrBuild: false }).define).toBeUndefined()
+    expect(callHook(mechanica().config, {}, { command: 'build', isSsrBuild: false }).define).toEqual({ __MECHANICA_CLIENT_ONLY__: 'true' })
     process.env.MECHANICA_HYDRATION_DEBUG = '1'
     try {
       expect(callHook(mechanica().config, {}, { command: 'build', isSsrBuild: false }).define).toEqual({
+        __MECHANICA_CLIENT_ONLY__: 'true',
         __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'true',
       })
     } finally {

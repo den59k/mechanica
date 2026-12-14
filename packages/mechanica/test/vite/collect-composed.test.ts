@@ -44,5 +44,6 @@ describe('collectComposed', () => {
     expect(code).toContain('export const composedList = ')
     expect(code).toContain('"id":"hero"')
     expect(code).toContain('"name":"Hero"')
+    expect(collectComposed(dir, undefined, true)).toBe('export const composedList = [{"id":"hero","template":[]}]\n')
   })
 })

@@ -48,7 +48,7 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { editorStoreKey } from '../lib/store'
-import { runtimeLayoutNames } from '../lib/bridge'
+import { useEditorBridge } from '../lib/bridge'
 import { pageTemplateBlock, applyPageBlock, clearPageTemplate } from '../lib/page-setup'
 import { humanize } from '../props-panel/humanize'
 import VSelect, { type SelectOption } from './VSelect.vue'
@@ -62,7 +62,7 @@ import VSelect, { type SelectOption } from './VSelect.vue'
 const store = inject(editorStoreKey)!
 
 // ── Layout ────────────────────────────────────────────────────────────────
-const layoutNames = runtimeLayoutNames()
+const layoutNames = useEditorBridge()?.layoutNames ?? []
 
 const currentLayout = computed(() =>
   store.layout && layoutNames.includes(store.layout) ? store.layout : layoutNames[0],

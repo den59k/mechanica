@@ -1,32 +1,13 @@
+import { inject, type App, type InjectionKey } from 'vue'
+import { mechanicaKey } from '../../core/state'
+import { servedPagePath } from '../../core/page-path'
 import type { ContentBlock, PageMeta } from 'mechanica-shared'
-
-/** Global handle the runtime exposes for the in-page editor to drive. */
-const RUNTIME_KEY = '__MECHANICA_RUNTIME__'
-/** Versioned message type for editor → runtime state updates. */
-const MESSAGE_TYPE = 'mechanica:update-state'
-const PROTOCOL_VERSION = 1
 
 export interface StateUpdatePayload {
   content: ContentBlock[]
   data?: Record<string, unknown>
   /** Sent when the editor switches pages in place. */
   page?: PageMeta
-}
-
-export interface StateUpdateMessage {
-  type: typeof MESSAGE_TYPE
-  version: typeof PROTOCOL_VERSION
-  payload: StateUpdatePayload
-}
-
-/** The runtime surface the editor drives through the bridge. */
-export interface BridgeRuntime {
-  /** The app's layout names (`defineMechanicaApp({ layouts })`), first = default. */
-  layoutNames?: string[]
-  setContent(content: ContentBlock[]): void
-  mergeData(data: Record<string, unknown>): void
-  /** Replace the current page's metadata (in-place page switch). */
-  setPage?(page: PageMeta): void
 }
 
 /**
@@ -45,59 +26,34 @@ export function mergeData(target: Record<string, unknown>, incoming: Record<stri
   }
 }
 
-function isStateUpdate(data: unknown): data is StateUpdateMessage {
-  return (
-    typeof data === 'object' &&
-    data !== null &&
-    (data as StateUpdateMessage).type === MESSAGE_TYPE &&
-    (data as StateUpdateMessage).version === PROTOCOL_VERSION
-  )
+interface EditorBridge {
+  layoutNames: string[]
+  pushStateUpdate(payload: StateUpdatePayload): void
 }
 
-/**
- * Called by the runtime (client/dev) to expose itself and listen for editor
- * updates posted into the same window. Returns a disposer.
- */
-export function exposeRuntime(runtime: BridgeRuntime): () => void {
-  if (typeof window === 'undefined') return () => {}
+export const editorBridgeKey: InjectionKey<EditorBridge> = Symbol('editorBridge')
 
-  ;(window as unknown as Record<string, unknown>)[RUNTIME_KEY] = runtime
+export function useEditorBridge() {
+  return inject(editorBridgeKey, null)
+}
 
-  const onMessage = (event: MessageEvent) => {
-    if (!isStateUpdate(event.data)) return
-    const { content, data, page } = event.data.payload
-    runtime.setContent(content)
-    if (data) runtime.mergeData(data)
-    if (page) runtime.setPage?.(page)
+// Only the editor entry imports the mounted site app. Keep this capability
+// scoped to its Vue tree, including when several apps share a document.
+export function createEditorBridge(app: App): EditorBridge {
+  const ctx = app.runWithContext(() => inject(mechanicaKey))
+  if (ctx?.mode !== 'dev') throw new Error('[mechanica] The editor requires a dev app')
+
+  return {
+    layoutNames: Object.keys(ctx.layouts ?? {}),
+    pushStateUpdate({ content, data, page }) {
+      ctx.content.value = content
+      if (data) mergeData(ctx.data, data)
+      if (!page) return
+
+      // Preserve the reactive page object and keep active links in sync.
+      for (const key of Object.keys(ctx.page)) delete (ctx.page as Record<string, unknown>)[key]
+      Object.assign(ctx.page, page)
+      if (page.path) ctx.router.currentRoute.path = ctx.router.normalizePath(servedPagePath(page, ctx.locales))
+    },
   }
-
-  window.addEventListener('message', onMessage)
-  return () => {
-    window.removeEventListener('message', onMessage)
-    if ((window as unknown as Record<string, unknown>)[RUNTIME_KEY] === runtime) {
-      delete (window as unknown as Record<string, unknown>)[RUNTIME_KEY]
-    }
-  }
-}
-
-/** Called by the editor to push a state update to the runtime in the same window. */
-export function pushStateUpdate(payload: StateUpdatePayload): void {
-  const message: StateUpdateMessage = { type: MESSAGE_TYPE, version: PROTOCOL_VERSION, payload }
-  window.postMessage(message, '*')
-}
-
-/** Whether a runtime is currently exposed (i.e. a Mechanica app is mounted). */
-export function hasRuntime(): boolean {
-  return typeof window !== 'undefined' && RUNTIME_KEY in window
-}
-
-/**
- * The app's layout names, read off the exposed runtime (the editor is a
- * separate app and can't import the user's entry). Empty when the site
- * declares no layouts — the editor then shows no layout picker.
- */
-export function runtimeLayoutNames(): string[] {
-  if (typeof window === 'undefined') return []
-  const runtime = (window as unknown as Record<string, unknown>)[RUNTIME_KEY] as BridgeRuntime | undefined
-  return runtime?.layoutNames ?? []
 }

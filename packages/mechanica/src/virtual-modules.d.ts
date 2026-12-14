@@ -1,3 +1,7 @@
+declare module 'virtual:mechanica/client' {
+  export const siteApp: import('vue').App
+}
+
 declare module 'virtual:mechanica/blocks' {
   import type { Component } from 'vue'
   export const blocksList: Component[]

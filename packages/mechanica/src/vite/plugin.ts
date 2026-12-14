@@ -437,11 +437,11 @@ export function mechanica(options: MechanicaPluginOptions = {}): Plugin {
       // makes the production bundle log them too (block code that reads
       // `window` during render shows up only there: dev never hydrates).
       // This plugin runs `pre`, so plugin-vue sees the value and keeps it.
-      const define = process.env.MECHANICA_HYDRATION_DEBUG
-        ? { define: { __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'true' } }
-        : {}
       return {
-        ...define,
+        define: {
+          __MECHANICA_CLIENT_ONLY__: 'true',
+          ...(process.env.MECHANICA_HYDRATION_DEBUG ? { __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'true' } : {}),
+        },
         build: {
           rollupOptions: {
             output: {
@@ -576,8 +576,10 @@ export function mechanica(options: MechanicaPluginOptions = {}): Plugin {
         return collectWidgets(widgetsDir, (p) => this.resolve(p))
       }
       if (id === RESOLVED_COMPOSED_ID) {
-        return collectComposed(composedDir, (file, error) =>
-          this.warn(`[mechanica] skipped composed block ${slash(file)}: ${error}`),
+        return collectComposed(
+          composedDir,
+          (file, error) => this.warn(`[mechanica] skipped composed block ${slash(file)}: ${error}`),
+          isClientBuild,
         )
       }
       if (id === RESOLVED_COMPOSER_ID) {
@@ -586,7 +588,7 @@ export function mechanica(options: MechanicaPluginOptions = {}): Plugin {
       if (id === RESOLVED_COMPONENTS_ID) {
         // Existence is checked at load time so adding/removing the manifest
         // toggles between the real and the inert module on the next reload.
-        return generateComponentsModule(existsSync(composerFilePath) ? composerSpecifier : null)
+        return generateComponentsModule(existsSync(composerFilePath) ? composerSpecifier : null, isClientBuild)
       }
       if (id === ELEMENTS_CSS_MODULE_ID) {
         return emitElementsCss(resolveBreakpoints((m) => this.warn(m)))

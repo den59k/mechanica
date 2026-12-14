@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import type { PageMeta, State } from 'mechanica-shared'
 import { createMechanica } from '@/core/create-mechanica'
+import { createEditorBridge } from '@/editor/lib/bridge'
 import { Link } from '@/core/link'
 
 function render(to: any, slot = 'Go') {
@@ -33,14 +34,14 @@ describe('<Link>', () => {
     expect(a.getAttribute('rel')).toBe('noopener')
   })
 
-  it('updates its active class after an in-place page switch (bridge setPage)', async () => {
-    const a = render('/pricing')
+  it('updates its active class after an in-place page switch', async () => {
+    const el = document.createElement('div')
+    const app = createApp({ render: () => h(Link, { to: '/pricing' }, () => 'Go') })
+      .use(createMechanica({ mode: 'dev' }))
+    app.mount(el)
+    const a = el.querySelector('a')!
     expect(a.classList.contains('is-active')).toBe(false)
-
-    const runtime = (window as unknown as Record<string, unknown>).__MECHANICA_RUNTIME__ as {
-      setPage?: (page: PageMeta) => void
-    }
-    runtime.setPage?.({ path: '/pricing' })
+    createEditorBridge(app).pushStateUpdate({ content: [], page: { path: '/pricing' } })
     await nextTick()
     expect(a.classList.contains('is-active')).toBe(true)
   })
@@ -48,14 +49,11 @@ describe('<Link>', () => {
   it('adds no active class when disabled with :active-class="false"', async () => {
     const el = document.createElement('div')
     const state: State = { content: [], data: {} }
-    createApp({ render: () => h(Link, { to: '/pricing', activeClass: false }, () => 'Go') })
-      .use(createMechanica({ mode: 'client', state }))
-      .mount(el)
+    const app = createApp({ render: () => h(Link, { to: '/pricing', activeClass: false }, () => 'Go') })
+      .use(createMechanica({ mode: 'dev', state }))
+    app.mount(el)
     const a = el.querySelector('a')!
-    const runtime = (window as unknown as Record<string, unknown>).__MECHANICA_RUNTIME__ as {
-      setPage?: (page: PageMeta) => void
-    }
-    runtime.setPage?.({ path: '/pricing' })
+    createEditorBridge(app).pushStateUpdate({ content: [], page: { path: '/pricing' } })
     await nextTick()
     expect(a.className).toBe('')
   })

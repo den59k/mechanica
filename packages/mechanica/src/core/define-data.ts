@@ -1,3 +1,4 @@
+import { clientOnly } from './build-target'
 import { inject, isReactive, shallowReactive } from 'vue'
 import { unfoldSchema, type SchemaItem, type SchemaType } from 'compact-json-schema'
 import { passDefaultValue } from 'mechanica-shared'
@@ -45,14 +46,14 @@ export interface DataHook<Id extends string, T extends SchemaItem> {
 export function defineData<Id extends string, T extends SchemaItem>(
   definition: DataDefinition<Id, T>,
 ): DataHook<Id, T> {
-  registerDataEntry(definition)
+  if (!clientOnly) registerDataEntry(definition)
 
   const hook = (() => {
     const ctx = inject(mechanicaKey)
     if (!ctx) throw new Error(`[mechanica] data hook "${definition.id}" used outside a Mechanica app`)
 
     // In the editor, keep values aligned with the (possibly changing) schema.
-    if (ctx.mode === 'dev') {
+    if (!clientOnly && ctx.mode === 'dev') {
       ctx.data[definition.id] = passDefaultValue(ctx.data[definition.id], unfoldSchema(definition.props))
     }
 

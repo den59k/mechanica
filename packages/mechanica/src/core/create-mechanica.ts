@@ -11,7 +11,6 @@ import { createRouter } from './router'
 import { loadBlocks, type BlockLoaders } from './load-blocks'
 import { registerElements } from '../elements'
 import { createComposedComponent } from './composed'
-import { exposeRuntime, mergeData } from '../editor/lib/bridge'
 import { servedPagePath } from './page-path'
 
 export interface CreateMechanicaOptions {
@@ -107,26 +106,6 @@ export function createMechanica(options: CreateMechanicaOptions = {}): Plugin {
       }
 
       app.provide(mechanicaKey, context)
-
-      // Expose the runtime so the in-page editor can drive it live.
-      if (mode !== 'server') {
-        exposeRuntime({
-          // The editor's layout picker enumerates these (it can't import the
-          // user's app module itself).
-          layoutNames: options.layouts ? Object.keys(options.layouts) : [],
-          setContent: (next) => {
-            content.value = next
-          },
-          mergeData: (incoming) => mergeData(context.data, incoming),
-          setPage: (next) => {
-            applyPage(next)
-            // Keep <Link> active classes in step with in-place page switches.
-            if (next.path) {
-              context.router.currentRoute.path = context.router.normalizePath(servedPagePath(next, initial?.locales))
-            }
-          },
-        })
-      }
     },
   }
 }

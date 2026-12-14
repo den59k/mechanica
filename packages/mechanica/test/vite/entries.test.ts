@@ -13,7 +13,7 @@ describe('generateClientEntry', () => {
     expect(code).toContain('import { blocksMap }')
     expect(code).toContain("import { registerComponents } from 'virtual:mechanica/components'")
     expect(code).toContain('registerComponents(blocksMap)')
-    expect(code).toContain('createMechanicaApp(definition, { mode: "dev"')
+    expect(code).toContain('export const siteApp = createMechanicaApp(definition, { mode: "dev"')
     expect(code).toContain('.mount("#app")')
   })
 
@@ -35,6 +35,7 @@ describe('generateClientEntry', () => {
   it('lazy mode awaits the page blocks before mounting and passes the loaders on', () => {
     const code = generateClientEntry({ userEntry: '/src/main.ts', mount: '#app', mode: 'client', lazy: true })
     expect(code).toContain("import { blockLoaders } from 'virtual:mechanica/blocks'")
+    expect(code).not.toContain('siteApp')
     expect(code).not.toContain('blocksMap') // nothing eager left
     // Composed blocks expand into the compiled blocks their templates use.
     expect(code).toContain("import { composedList } from 'virtual:mechanica/composed'")

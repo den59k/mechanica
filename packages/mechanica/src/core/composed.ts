@@ -1,3 +1,4 @@
+import { clientOnly } from './build-target'
 import { defineComponent, inject, type Component } from 'vue'
 import { resolveComposedTemplate, type ComposedBlockDefinition } from 'mechanica-shared'
 import { renderBlocks } from './render-blocks'
@@ -30,6 +31,7 @@ export function createComposedComponent(def: ComposedBlockDefinition): Component
     },
   })
 
+  if (clientOnly) return component
   const meta = component as Record<string, unknown>
   meta.blockId = def.id
   meta.blockSchema = {
